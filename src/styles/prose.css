@@ -136,9 +136,10 @@
 
 .prose pre {
   position: relative;
-  margin: 1.6em 0;
-  padding: 18px 20px;
+  margin: 1.8em 0;
+  padding: 20px 22px;
   overflow-x: auto;
+  scrollbar-width: thin;
   border-radius: var(--r-md);
   border: 1px solid rgba(217, 172, 88, 0.16);
   background: #120f17 !important;
@@ -152,7 +153,7 @@
   background: transparent;
   color: #e6dccc;
   font-size: 13px;
-  line-height: 1.75;
+  line-height: 1.85;
 }
 
 .prose pre::before {
@@ -212,7 +213,8 @@
   background: linear-gradient(90deg, transparent, var(--c-line-strong), transparent);
 }
 
-.prose .hljs {
+/* 只针对行内代码；不能直接写 .prose .hljs，否则会命中 pre.hljs 把代码块内边距清零 */
+.prose code.hljs {
   background: transparent;
   padding: 0;
 }
@@ -311,9 +313,14 @@
 }
 
 .prose .mermaid-wrap pre.mermaid svg {
-  max-width: 100%;
-  height: auto;
-  display: inline-block;
+  /* mermaid 会给 svg 写内联 style="max-width: <viewBox宽>px"，
+     窄屏下内联样式优先级更高，导致图表按原像素宽渲染、右侧被裁。
+     这里用 !important 覆盖：宽高交给 viewBox 等比缩放，
+     小图维持原始尺寸居中，超宽图缩到容器宽度内完整可见。 */
+  max-width: 100% !important;
+  height: auto !important;
+  display: block;
+  margin: 0 auto;
 }
 
 /* 编译成功的图表可点击放大 */
@@ -359,4 +366,41 @@
   margin-bottom: 6px;
   font-size: 11px;
   color: #e2687a;
+}
+
+/* ---------- 窄屏：代码块与图表留白收紧但仍保持呼吸感 ---------- */
+@media (max-width: 640px) {
+  .prose pre {
+    padding: 16px 16px;
+    margin: 1.5em 0;
+  }
+
+  .prose pre code {
+    font-size: 12.5px;
+    line-height: 1.8;
+  }
+
+  .prose .mermaid-wrap {
+    padding: 12px 8px;
+  }
+
+  .prose blockquote {
+    padding: 14px 16px 14px 38px;
+  }
+
+  .prose blockquote::before {
+    left: 10px;
+    font-size: 30px;
+  }
+}
+
+/* 触屏设备没有 hover：图表放大角标常显，避免用户不知道可以点 */
+@media (hover: none) {
+  .prose .mermaid-wrap:has(svg)::after {
+    opacity: 0.82;
+  }
+
+  .prose figure.md-figure {
+    cursor: zoom-in;
+  }
 }

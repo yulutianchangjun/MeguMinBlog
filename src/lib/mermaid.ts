@@ -104,6 +104,28 @@ async function loadMermaid(): Promise<MermaidApi> {
 }
 
 /**
+ * 修正 mermaid 输出的尺寸约束。
+ *
+ * mermaid 会给 svg 写 `width="100%"` + `style="max-width: <viewBox宽>px"`：
+ * 窄屏时内联 max-width 让 svg 保持原始像素宽，超出容器被裁掉（移动端图表残缺的根因）；
+ * 而单纯去掉 max-width 又会让小图被强行拉伸变形。
+ *
+ * 这里按 viewBox 把固有尺寸写成具体像素，交给 CSS 的 `max-width: 100%` 统一收敛：
+ * 小图保持设计尺寸居中，超宽图等比缩放到容器内完整可见。
+ */
+function normalizeSvgSize(node: HTMLElement) {
+  const svg = node.querySelector('svg')
+  const viewBox = svg?.viewBox?.baseVal
+  if (!svg || !viewBox || !viewBox.width || !viewBox.height) return
+  svg.setAttribute('width', String(Math.round(viewBox.width)))
+  svg.setAttribute('height', String(Math.round(viewBox.height)))
+  svg.style.maxWidth = '100%'
+  svg.style.height = 'auto'
+  svg.style.display = 'block'
+  svg.style.margin = '0 auto'
+}
+
+/**
  * 把容器里待渲染的 `pre.mermaid` 渲染成 SVG。
  * - 幂等：已渲染（含 svg）、渲染中、语法错误的节点都跳过
  * - 单块失败只影响该块：保留原始代码 + 提示，不影响整篇文章
@@ -161,6 +183,7 @@ export async function renderMermaidBlocks(root: HTMLElement | null | undefined):
         continue
       }
       node.innerHTML = svg
+      normalizeSvgSize(node)
       node.classList.add('mermaid-done')
       node.classList.remove('mermaid-error')
       retryCount = 0
