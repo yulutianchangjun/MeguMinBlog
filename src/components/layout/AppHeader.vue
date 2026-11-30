@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import MagicIcon from '@/components/common/MagicIcon.vue'
 import { publicApi } from '@/api'
 import { site } from '@/data/site'
+import { toast } from '@/lib/toast'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 
@@ -23,6 +24,12 @@ async function loadTodayUv() {
   } catch {
     // 后端不可用时保持上一次数值，不打扰访客
   }
+}
+
+/** 背景火雨开关：状态存在 ui store，刷新后保持用户选择 */
+function toggleFireRain() {
+  const enabled = ui.toggleFireRain()
+  toast.info(enabled ? '已开启火雨背景' : '已关闭火雨背景，阅读更清爽')
 }
 
 function onVisibilityChange() {
@@ -101,6 +108,16 @@ onBeforeUnmount(() => {
           <MagicIcon name="eye" :size="14" />
           <span class="num">{{ String(todayUv).padStart(2, '0') }}</span>
         </span>
+        <button
+          class="icon-btn rain-toggle"
+          :class="{ off: !ui.fireRainEnabled }"
+          :title="ui.fireRainEnabled ? '关闭火雨背景' : '开启火雨背景'"
+          :aria-pressed="ui.fireRainEnabled"
+          aria-label="背景火雨开关"
+          @click="toggleFireRain"
+        >
+          <MagicIcon name="flame" :size="17" />
+        </button>
         <button class="icon-btn" title="检索手记" @click="quickSearch">
           <MagicIcon name="search" :size="17" />
         </button>
@@ -331,6 +348,33 @@ onBeforeUnmount(() => {
   color: var(--c-gold-2);
   border-color: rgba(217, 172, 88, 0.45);
   transform: translateY(-1px);
+}
+
+/* 火雨开关：关闭时图标灰化并划一道斜线，状态一眼可辨 */
+.icon-btn.rain-toggle {
+  position: relative;
+}
+
+.icon-btn.rain-toggle.off {
+  color: var(--c-muted);
+  opacity: 0.62;
+}
+
+.icon-btn.rain-toggle.off::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  pointer-events: none;
+}
+
+.icon-btn.rain-toggle.off:hover {
+  opacity: 0.85;
 }
 
 .icon-btn.admin {

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import MagicIcon from '@/components/common/MagicIcon.vue'
 import FireRain from '@/components/layout/FireRain.vue'
+import { useUiStore } from '@/stores/ui'
 import { resolveAsset } from '@/lib/asset'
 import TypewriterText from '@/components/common/TypewriterText.vue'
 import PostCard from '@/components/post/PostCard.vue'
@@ -16,6 +17,7 @@ import { toast } from '@/lib/toast'
 
 const router = useRouter()
 const content = useContentStore()
+const ui = useUiStore()
 const interaction = useInteractionStore()
 const profile = useProfileStore()
 const auth = useAuthStore()
@@ -70,7 +72,7 @@ function goBoard() {
       <img class="hero-art" src="/assets/megumin/castle-banner.webp" alt="" />
       <div class="hero-veil"></div>
       <span class="hero-dust"></span>
-      <FireRain inline :count="54" class="hero-rain" />
+      <FireRain v-if="ui.fireRainEnabled" inline :count="54" class="hero-rain" />
       <span class="corner tl"></span>
       <span class="corner tr"></span>
       <span class="corner bl"></span>

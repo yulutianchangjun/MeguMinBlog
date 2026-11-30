@@ -107,7 +107,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     <n-dialog-provider>
       <n-message-provider>
       <div class="app-root">
-        <FireRain />
+        <FireRain v-if="ui.fireRainEnabled" />
         <AppHeader />
         <div class="shell" :class="{ bare }">
           <div class="layout-grid" :class="{ bare }">
