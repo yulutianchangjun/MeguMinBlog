@@ -2,6 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ImageLightbox from '@/components/common/ImageLightbox.vue'
 import SvgLightbox from '@/components/common/SvgLightbox.vue'
+import { renderMathBlocks } from '@/lib/math'
 import { renderMermaidBlocks } from '@/lib/mermaid'
 
 /**
@@ -28,17 +29,23 @@ const svgPreview = ref<{ svg: string; label: string } | null>(null)
 let observer: MutationObserver | null = null
 let timer: number | null = null
 
-/** 合并同一批 DOM 变更，避免 MutationObserver 连触发多次编译 */
+/** 合并同一批 DOM 变更，避免 MutationObserver 连触发多次渲染 */
 function scheduleRender() {
   if (timer) window.clearTimeout(timer)
   timer = window.setTimeout(() => {
     timer = null
-    void renderMermaidBlocks(root.value)
+    renderAll(root.value)
   }, 60)
 }
 
+/** 图表与公式都走「占位 + 挂载后渲染」，两项互不影响 */
+function renderAll(target: HTMLElement | null | undefined) {
+  void renderMermaidBlocks(target)
+  void renderMathBlocks(target)
+}
+
 onMounted(() => {
-  void renderMermaidBlocks(root.value)
+  renderAll(root.value)
   if (typeof MutationObserver !== 'undefined' && root.value) {
     // mermaid 渲染自己的 DOM 也会触发，但那时节点已带 svg，下一次调用会直接返回
     observer = new MutationObserver(scheduleRender)
@@ -50,7 +57,7 @@ watch(
   () => props.html,
   async () => {
     await nextTick()
-    void renderMermaidBlocks(root.value)
+    renderAll(root.value)
     // v-html 换掉整棵子树后，observer 仍绑在同一个根节点上，无需重建
   },
 )

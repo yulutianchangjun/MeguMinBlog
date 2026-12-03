@@ -69,6 +69,119 @@ md.core.ruler.push('heading_anchors', (state) => {
   env.toc = toc
 })
 
+// ---------- LaTeX 公式 ----------
+// 只输出占位节点，真正的排版交给 lib/math.ts 在挂载后按需加载 katex 完成。
+function isEscaped(src: string, pos: number): boolean {
+  let count = 0
+  for (let i = pos - 1; i >= 0 && src[i] === '\\'; i -= 1) count += 1
+  return count % 2 === 1
+}
+
+function mathPlaceholder(tex: string, mode: 'inline' | 'block'): string {
+  const encoded = encodeURIComponent(tex)
+  if (mode === 'block') {
+    return `<div class="mt-math mt-math-block" data-mode="block" data-tex="${encoded}"></div>`
+  }
+  return `<span class="mt-math" data-mode="inline" data-tex="${encoded}"></span>`
+}
+
+// 必须排在 backticks 之后：否则行内代码里的 `$` 会先被当成公式起始而被吞掉
+md.inline.ruler.after('backticks', 'math_inline', (state, silent) => {
+  const src = state.src
+  const start = state.pos
+  if (src[start] !== '$') return false
+  // $$ 交给块级规则
+  if (src[start + 1] === '$') return false
+  if (isEscaped(src, start)) return false
+  // 起始符后紧跟空白时不当公式，避免 "$5 和 $10" 被误判
+  if (start + 1 >= state.posMax || /\s/.test(src[start + 1])) return false
+
+  let cursor = start + 1
+  let end = -1
+  while (cursor < state.posMax) {
+    const next = src.indexOf('$', cursor)
+    if (next < 0) break
+    if (isEscaped(src, next)) {
+      cursor = next + 1
+      continue
+    }
+    const candidate = src.slice(start + 1, next)
+    // 逐个排除「看起来不像公式」的候选，继续往后找结束符。
+    // 这样 "$5 和 $10 的说明" 这类金额文本不会被整段吞掉。
+    const invalid =
+      candidate.length === 0 ||
+      candidate.length > 400 ||
+      candidate.includes('`') ||
+      candidate.includes('\n') ||
+      /^\s/.test(candidate) ||
+      /\s$/.test(candidate) ||
+      /\d/.test(src[next + 1] ?? '')
+    if (invalid) {
+      cursor = next + 1
+      continue
+    }
+    end = next
+    break
+  }
+  if (end < 0) return false
+  const inner = src.slice(start + 1, end)
+
+  if (!silent) {
+    const token = state.push('math_inline', 'math', 0)
+    token.content = inner
+    token.markup = '$'
+  }
+  state.pos = end + 1
+  return true
+})
+
+md.renderer.rules.math_inline = (tokens, idx) => mathPlaceholder(tokens[idx].content, 'inline')
+
+md.block.ruler.after('blockquote', 'math_block', (state, startLine, endLine, silent) => {
+  let pos = state.bMarks[startLine] + state.tShift[startLine]
+  let max = state.eMarks[startLine]
+  if (pos + 2 > max) return false
+  if (state.src.slice(pos, pos + 2) !== '$$') return false
+
+  pos += 2
+  let firstLine = state.src.slice(pos, max)
+  if (silent) return true
+
+  let found = firstLine.trim().endsWith('$$')
+  let content = firstLine
+  if (found) {
+    content = firstLine.trim().slice(0, -2)
+  }
+
+  let next = startLine
+  let lastLine = ''
+  while (!found) {
+    next += 1
+    if (next >= endLine) break
+    pos = state.bMarks[next] + state.tShift[next]
+    max = state.eMarks[next]
+    if (pos < max && state.tShift[next] < state.blkIndent) break
+    const line = state.src.slice(pos, max)
+    if (line.trim().endsWith('$$')) {
+      lastLine = line.trim().slice(0, -2)
+      found = true
+    } else {
+      content += `\n${line}`
+    }
+  }
+  if (!found) return false
+
+  state.line = next + 1
+  const token = state.push('math_block', 'math', 0)
+  token.block = true
+  token.content = `${content}\n${lastLine}`.trim()
+  token.markup = '$$'
+  token.map = [startLine, state.line]
+  return true
+}, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
+
+md.renderer.rules.math_block = (tokens, idx) => mathPlaceholder(tokens[idx].content, 'block')
+
 const defaultLinkOpen =
   md.renderer.rules.link_open ??
   ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options))

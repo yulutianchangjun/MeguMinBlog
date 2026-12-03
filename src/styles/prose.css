@@ -404,3 +404,27 @@
     cursor: zoom-in;
   }
 }
+
+/* ---------- LaTeX 公式 ---------- */
+.prose .mt-math-block {
+  margin: 1.6em 0;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-height: 1.6em;
+}
+
+.prose .mt-math-block .katex-display {
+  margin: 0;
+}
+
+.prose .katex {
+  font-size: 1.03em;
+}
+
+/* 公式写错时退回原始 LaTeX，不影响整段阅读 */
+.prose .mt-math.math-error {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: #e2687a;
+}
