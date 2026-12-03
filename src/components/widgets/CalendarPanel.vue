@@ -31,6 +31,8 @@ const postMap = computed(() => {
 const festivalMap = computed(() => {
   const map = new Map<string, string>()
   for (const item of siteStore.anniversaries) {
+    // 后台把纪念日设为隐藏后，日历上不再标点
+    if (item.visible === false) continue
     map.set(item.date, item.label)
   }
   return map

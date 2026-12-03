@@ -97,6 +97,29 @@ async function unwrap<T>(request: Promise<AxiosResponse<ApiEnvelope<T>>>): Promi
   }
 }
 
+/**
+ * 下载二进制响应（如导出 ZIP）：带 admin token 请求，解析 Content-Disposition 的
+ * 文件名后触发浏览器保存，不走统一 JSON 解包。
+ */
+export async function downloadBinary(url: string, fallbackName: string): Promise<void> {
+  try {
+    const response = await client.get<Blob>(url, { responseType: 'blob', timeout: 60000 })
+    const disposition = String(response.headers['content-disposition'] ?? '')
+    const matched = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)
+    const filename = matched ? decodeURIComponent(matched[1]) : fallbackName
+    const objectUrl = URL.createObjectURL(response.data)
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(objectUrl)
+  } catch (error) {
+    throw toError(error)
+  }
+}
+
 export const http = {
   get: <T>(url: string, params?: Record<string, unknown>) => unwrap<T>(client.get(url, { params })),
   post: <T>(url: string, body?: unknown) => unwrap<T>(client.post(url, body)),

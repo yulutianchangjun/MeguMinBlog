@@ -5,5 +5,6 @@ public record AnniversaryView(
         String label,
         String date,
         String note,
-        Integer sort) {
+        Integer sort,
+        Boolean visible) {
 }

@@ -73,6 +73,7 @@ public class SiteService {
         anniversary.setMemorialDate(request.getDate().trim());
         anniversary.setNote(StringUtils.hasText(request.getNote()) ? request.getNote().trim() : "");
         anniversary.setSort(request.getSort() == null ? 99 : request.getSort());
+        anniversary.setVisible(request.getVisible() == null || request.getVisible());
         anniversary.setCreatedAt(LocalDateTime.now());
         anniversaryMapper.insert(anniversary);
         return toView(anniversary);
@@ -90,6 +91,20 @@ public class SiteService {
         if (request.getSort() != null) {
             anniversary.setSort(request.getSort());
         }
+        if (request.getVisible() != null) {
+            anniversary.setVisible(request.getVisible());
+        }
+        anniversaryMapper.updateById(anniversary);
+        return toView(anniversary);
+    }
+
+    /** 只切换显示/隐藏，避免前端为了一个开关回传整包字段 */
+    public AnniversaryView setAnniversaryVisible(Long id, boolean visible) {
+        BlogAnniversary anniversary = anniversaryMapper.selectById(id);
+        if (anniversary == null) {
+            throw BizException.notFound("纪念日不存在");
+        }
+        anniversary.setVisible(visible);
         anniversaryMapper.updateById(anniversary);
         return toView(anniversary);
     }
@@ -112,6 +127,7 @@ public class SiteService {
 
     private AnniversaryView toView(BlogAnniversary anniversary) {
         return new AnniversaryView(anniversary.getId(), anniversary.getLabel(),
-                anniversary.getMemorialDate(), anniversary.getNote(), anniversary.getSort());
+                anniversary.getMemorialDate(), anniversary.getNote(), anniversary.getSort(),
+                anniversary.getVisible() == null || anniversary.getVisible());
     }
 }

@@ -16,6 +16,7 @@ import blog.demo.common.dto.AnniversaryView;
 import blog.demo.system.service.SiteService;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -38,6 +39,14 @@ public class AdminSiteController {
     public ApiResponse<AnniversaryView> updateAnniversary(@PathVariable Long id,
                                                           @RequestBody AnniversaryRequest request) {
         return ApiResponse.ok(siteService.updateAnniversary(id, request));
+    }
+
+    /** 切换纪念日显示/隐藏（日历与倒计时会同步过滤） */
+    @PutMapping("/anniversaries/{id}/visible")
+    public ApiResponse<AnniversaryView> setAnniversaryVisible(@PathVariable Long id,
+                                                              @RequestBody Map<String, Boolean> body) {
+        boolean visible = body == null || !Boolean.FALSE.equals(body.get("visible"));
+        return ApiResponse.ok(siteService.setAnniversaryVisible(id, visible));
     }
 
     @DeleteMapping("/anniversaries/{id}")

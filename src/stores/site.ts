@@ -10,6 +10,8 @@ export interface SiteAnniversary {
   date: string
   note: string
   sort: number
+  /** 是否在日历与倒计时中展示，默认 true */
+  visible: boolean
 }
 
 function mapAnniversary(source: ApiAnniversary): SiteAnniversary {
@@ -19,6 +21,7 @@ function mapAnniversary(source: ApiAnniversary): SiteAnniversary {
     date: source.date,
     note: source.note ?? '',
     sort: source.sort,
+    visible: source.visible !== false,
   }
 }
 
@@ -60,6 +63,7 @@ export const useSiteStore = defineStore('site', () => {
       date: item.date,
       note: item.note || undefined,
       sort: item.sort,
+      visible: item.visible,
     }
     if (isNew) await adminApi.createAnniversary(payload)
     else await adminApi.updateAnniversary(item.id, payload)
@@ -69,6 +73,14 @@ export const useSiteStore = defineStore('site', () => {
   async function deleteAnniversary(id: number): Promise<void> {
     await adminApi.deleteAnniversary(id)
     await reload()
+  }
+
+  /** 只切换显隐，不重新拉全量列表，交互更跟手 */
+  async function toggleAnniversaryVisible(id: number, visible: boolean): Promise<void> {
+    await adminApi.setAnniversaryVisible(id, visible)
+    anniversaries.value = anniversaries.value.map((item) =>
+      item.id === id ? { ...item, visible } : item,
+    )
   }
 
   async function saveStartDate(value: string): Promise<void> {
@@ -85,6 +97,7 @@ export const useSiteStore = defineStore('site', () => {
     reload,
     saveAnniversary,
     deleteAnniversary,
+    toggleAnniversaryVisible,
     saveStartDate,
   }
 })

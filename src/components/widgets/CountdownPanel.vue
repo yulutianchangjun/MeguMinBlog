@@ -9,6 +9,7 @@ const today = dayjs().startOf('day')
 
 const items = computed(() =>
   siteStore.anniversaries
+    .filter((item) => item.visible !== false)
     .map((item) => {
       const target = dayjs(`${today.year()}-${item.date}`)
       const next = target.isBefore(today) ? target.add(1, 'year') : target

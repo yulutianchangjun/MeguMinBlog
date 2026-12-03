@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { readJSON, writeJSON } from '@/lib/storage'
 
-export type AdminTab = 'posts' | 'collections' | 'site' | 'data' | 'stats'
+export type AdminTab = 'posts' | 'collections' | 'site' | 'files' | 'data' | 'stats'
 
 export const useUiStore = defineStore('ui', () => {
   const loginOpen = ref(false)

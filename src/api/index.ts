@@ -112,6 +112,8 @@ export interface ApiAnniversary {
   date: string
   note?: string
   sort: number
+  /** 隐藏后不出现在日历与倒计时 */
+  visible?: boolean
 }
 
 export interface ApiSiteInfo {
@@ -124,6 +126,15 @@ export interface AnniversaryPayload {
   date: string
   note?: string
   sort?: number
+  visible?: boolean
+}
+
+export interface ApiFile {
+  name: string
+  size: number
+  url: string
+  kind: 'image' | 'audio' | 'other'
+  modifiedAt?: string
 }
 
 export interface LoginResult {
@@ -224,12 +235,16 @@ export const adminApi = {
   deleteComment: (id: number) => http.del<void>(`/admin/comments/${id}`),
   createMusic: (payload: Partial<ApiMusic>) => http.post<ApiMusic>('/admin/music', payload),
   deleteMusic: (id: number) => http.del<void>(`/admin/music/${id}`),
+  files: () => http.get<ApiFile[]>('/admin/files'),
+  deleteFile: (name: string) => http.del<void>(`/admin/files/${encodeURIComponent(name)}`),
   anniversaries: () => http.get<ApiAnniversary[]>('/admin/anniversaries'),
   createAnniversary: (payload: AnniversaryPayload) =>
     http.post<ApiAnniversary>('/admin/anniversaries', payload),
   updateAnniversary: (id: number, payload: AnniversaryPayload) =>
     http.put<ApiAnniversary>(`/admin/anniversaries/${id}`, payload),
   deleteAnniversary: (id: number) => http.del<void>(`/admin/anniversaries/${id}`),
+  setAnniversaryVisible: (id: number, visible: boolean) =>
+    http.put<ApiAnniversary>(`/admin/anniversaries/${id}/visible`, { visible }),
   updateStartDate: (startDate: string) =>
     http.put<void>('/admin/site-config', { startDate }),
   uv: () => http.get<ApiUv>('/admin/stats/uv'),

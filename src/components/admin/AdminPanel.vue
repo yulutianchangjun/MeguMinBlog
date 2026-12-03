@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { NDrawer, NPopconfirm } from 'naive-ui'
 import MagicIcon from '@/components/common/MagicIcon.vue'
+import DateField from '@/components/admin/DateField.vue'
 import ImageUploader from '@/components/admin/ImageUploader.vue'
 import MarkdownContent from '@/components/post/MarkdownContent.vue'
-import { adminApi } from '@/api'
+import { adminApi, type ApiFile } from '@/api'
+import { downloadBinary } from '@/lib/http'
 import { exportJson, exportZip, parseImportFile } from '@/lib/exporter'
 import { formatDate } from '@/lib/format'
 import { API_BASE, apiReady } from '@/lib/http'
@@ -56,6 +58,7 @@ const tabs: { key: AdminTab; label: string; en: string; icon: string }[] = [
   { key: 'posts', label: '文章管理', en: 'Posts', icon: 'book' },
   { key: 'collections', label: '综集管理', en: 'Series', icon: 'layers' },
   { key: 'site', label: '站点设置', en: 'Site', icon: 'star' },
+  { key: 'files', label: '文件管理', en: 'Files', icon: 'image' },
   { key: 'data', label: '导入导出', en: 'Data', icon: 'upload' },
   { key: 'stats', label: '数据仪表', en: 'Stats', icon: 'eye' },
 ]
@@ -100,9 +103,66 @@ async function saveStartDate() {
   }
 }
 
+// —— 文件管理（上传目录） ——
+const files = ref<ApiFile[]>([])
+const filesLoading = ref(false)
+const exportingFiles = ref(false)
+
+const fileBytes = computed(() => files.value.reduce((sum, file) => sum + file.size, 0))
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`
+}
+
+async function loadFiles(): Promise<void> {
+  filesLoading.value = true
+  try {
+    files.value = await adminApi.files()
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '文件列表加载失败')
+  } finally {
+    filesLoading.value = false
+  }
+}
+
+async function exportFiles(): Promise<void> {
+  if (!files.value.length) {
+    toast.warning('还没有可导出的文件')
+    return
+  }
+  exportingFiles.value = true
+  try {
+    await downloadBinary('/admin/files/export', `blog-uploads-${new Date().toISOString().slice(0, 10)}.zip`)
+    toast.success('导出已开始，请留意下载目录')
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '导出失败')
+  } finally {
+    exportingFiles.value = false
+  }
+}
+
+async function removeFile(file: ApiFile): Promise<void> {
+  try {
+    await adminApi.deleteFile(file.name)
+    files.value = files.value.filter((item) => item.name !== file.name)
+    toast.success('文件已删除')
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '删除失败')
+  }
+}
+
+watch(
+  () => ui.adminTab,
+  (tab) => {
+    if (tab === 'files' && !files.value.length) void loadFiles()
+  },
+)
+
 function newAnniversary() {
   anniversaryIsNew.value = true
-  anniversaryDraft.value = { id: 0, label: '', date: '', note: '', sort: 99 }
+  anniversaryDraft.value = { id: 0, label: '', date: '', note: '', sort: 99, visible: true }
 }
 
 function editAnniversary(item: SiteAnniversary) {
@@ -133,6 +193,17 @@ async function saveAnniversaryDraft() {
     toast.error(error instanceof Error ? error.message : '保存失败')
   } finally {
     savingSite.value = false
+  }
+}
+
+/** 显示/隐藏纪念日：只影响日历与倒计时，不删除数据 */
+async function toggleAnniversary(item: SiteAnniversary) {
+  const next = item.visible === false
+  try {
+    await siteStore.toggleAnniversaryVisible(item.id, next)
+    toast.success(next ? '纪念日已显示' : '纪念日已隐藏')
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '操作失败')
   }
 }
 
@@ -667,7 +738,7 @@ function logout() {
               <div class="row-2">
                 <label class="field">
                   <span>发布日期</span>
-                  <input v-model="editing.date" type="date" />
+                  <DateField v-model="editing.date" />
                 </label>
                 <label class="field">
                   <span>标签</span>
@@ -907,7 +978,7 @@ function logout() {
           <div class="editor">
             <label class="field">
               <span>开站日期</span>
-              <input v-model="startDateInput" type="date" />
+              <DateField v-model="startDateInput" placeholder="选择开站日期" />
             </label>
             <button class="btn-magic small" :disabled="savingSite" @click="saveStartDate">
               <MagicIcon name="check" :size="13" />
@@ -964,11 +1035,17 @@ function logout() {
             </div>
 
             <ul class="post-list">
-              <li v-for="item in siteStore.anniversaries" :key="item.id" class="post-row">
+              <li
+                v-for="item in siteStore.anniversaries"
+                :key="item.id"
+                class="post-row"
+                :class="{ muted: item.visible === false }"
+              >
                 <div class="row-main">
                   <div class="row-title">
                     <strong>{{ item.label }}</strong>
                     <span class="badge gold">{{ item.date }}</span>
+                    <span v-if="item.visible === false" class="badge">已隐藏</span>
                   </div>
                   <div class="row-meta">
                     <span>{{ item.note || '未设备注' }}</span>
@@ -976,6 +1053,13 @@ function logout() {
                   </div>
                 </div>
                 <div class="row-actions">
+                  <button
+                    :title="item.visible === false ? '在日历与倒计时中显示' : '隐藏（不在日历与倒计时展示）'"
+                    :class="{ off: item.visible === false }"
+                    @click="toggleAnniversary(item)"
+                  >
+                    <MagicIcon :name="item.visible === false ? 'eyeOff' : 'eye'" :size="13" />
+                  </button>
                   <button title="编辑" @click="editAnniversary(item)"><MagicIcon name="edit" :size="13" /></button>
                   <n-popconfirm @positive-click="removeAnniversary(item)">
                     <template #trigger>
@@ -987,6 +1071,65 @@ function logout() {
               </li>
             </ul>
           </template>
+        </template>
+
+        <!-- 文件管理 -->
+        <template v-else-if="ui.adminTab === 'files'">
+          <div class="toolbar">
+            <div class="summary">
+              <span><strong>{{ files.length }}</strong> 个文件</span>
+              <span>共 {{ formatFileSize(fileBytes) }}</span>
+            </div>
+            <div class="toolbar-actions">
+              <button class="btn-magic ghost small" :disabled="filesLoading" @click="loadFiles">
+                <MagicIcon name="clock" :size="13" />
+                刷新
+              </button>
+              <button
+                class="btn-magic small"
+                :disabled="exportingFiles || !files.length"
+                @click="exportFiles"
+              >
+                <MagicIcon name="download" :size="13" />
+                {{ exportingFiles ? '打包中…' : '导出 ZIP' }}
+              </button>
+            </div>
+          </div>
+
+          <p v-if="filesLoading" class="editor-tip">
+            <MagicIcon name="clock" :size="11" />
+            正在读取上传目录…
+          </p>
+          <p v-else-if="!files.length" class="editor-tip">
+            <MagicIcon name="spark" :size="11" />
+            上传目录还是空的，发文章时插入的图片会自动出现在这里。
+          </p>
+
+          <ul v-else class="file-grid">
+            <li v-for="file in files" :key="file.name" class="file-card">
+              <a class="thumb" :href="file.url" target="_blank" rel="noopener">
+                <img
+                  v-if="file.kind === 'image'"
+                  :src="file.url"
+                  :alt="file.name"
+                  loading="lazy"
+                />
+                <MagicIcon v-else :name="file.kind === 'audio' ? 'music' : 'image'" :size="22" />
+              </a>
+              <div class="file-meta">
+                <strong :title="file.name">{{ file.name }}</strong>
+                <span>{{ formatFileSize(file.size) }} · {{ (file.modifiedAt || '').slice(0, 10) }}</span>
+              </div>
+              <n-popconfirm @positive-click="removeFile(file)">
+                <template #trigger>
+                  <button class="danger file-del" title="删除文件">
+                    <MagicIcon name="trash" :size="13" />
+                  </button>
+                </template>
+                删除「{{ file.name }}」？正文里引用它的图片会失效。
+              </n-popconfirm>
+            </li>
+          </ul>
         </template>
 
         <!-- 导入导出 -->
@@ -2097,5 +2240,99 @@ function logout() {
     width: 28px;
     height: 28px;
   }
+}
+
+/* 纪念日隐藏态：整行降饱和 + 眼睛图标灰化 */
+.post-row.muted {
+  opacity: 0.55;
+}
+
+.row-actions button.off {
+  color: var(--c-muted);
+}
+
+/* —— 文件管理 —— */
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.file-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 12px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  border: 1px solid rgba(217, 172, 88, 0.16);
+  background: rgba(20, 16, 26, 0.6);
+  overflow: hidden;
+}
+
+.file-card .thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background: rgba(12, 9, 16, 0.72);
+  color: var(--c-gold-dim);
+  overflow: hidden;
+}
+
+.file-card .thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.file-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px 9px;
+}
+
+.file-meta strong {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--c-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-meta span {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--c-muted);
+}
+
+.file-del {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(199, 60, 75, 0.4);
+  background: rgba(16, 12, 20, 0.86);
+  color: #ffb3bd;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
+}
+
+.file-card:hover .file-del {
+  opacity: 1;
 }
 </style>

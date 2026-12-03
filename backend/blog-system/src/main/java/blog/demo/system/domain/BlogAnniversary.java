@@ -17,5 +17,7 @@ public class BlogAnniversary {
     private String memorialDate;
     private String note;
     private Integer sort;
+    /** 1 显示 / 0 隐藏：隐藏后不出现在日历与倒计时 */
+    private Boolean visible;
     private LocalDateTime createdAt;
 }

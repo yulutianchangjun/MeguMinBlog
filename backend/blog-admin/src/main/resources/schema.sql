@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS blog_anniversary (
   memorial_date VARCHAR(8) NOT NULL COMMENT 'MM-DD，每年循环',
   note VARCHAR(255) NOT NULL DEFAULT '' COMMENT '备注',
   sort INT NOT NULL DEFAULT 99,
+  visible TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 显示 / 0 隐藏',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_anniversary_sort (sort)
