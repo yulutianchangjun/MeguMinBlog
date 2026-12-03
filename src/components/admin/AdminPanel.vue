@@ -8,7 +8,7 @@ import ImageUploader from '@/components/admin/ImageUploader.vue'
 import MarkdownContent from '@/components/post/MarkdownContent.vue'
 import { adminApi, type ApiFile } from '@/api'
 import { downloadBinary } from '@/lib/http'
-import { exportJson, exportZip, parseImportFile } from '@/lib/exporter'
+import { exportJson, exportPostMarkdown, exportZip, parseImportFile } from '@/lib/exporter'
 import { formatDate } from '@/lib/format'
 import { API_BASE, apiReady } from '@/lib/http'
 import { fileToCoverBlob } from '@/lib/image'
@@ -159,6 +159,12 @@ watch(
     if (tab === 'files' && !files.value.length) void loadFiles()
   },
 )
+
+/** 单篇导出：Markdown + Frontmatter，可直接放进 content/posts */
+function exportOne(post: Post) {
+  exportPostMarkdown(post)
+  toast.success(`《${post.title}》已导出`)
+}
 
 function newAnniversary() {
   anniversaryIsNew.value = true
@@ -870,6 +876,9 @@ function logout() {
                 <div class="row-actions">
                   <button title="查看" @click="openPost(post)"><MagicIcon name="eye" :size="13" /></button>
                   <button title="编辑" @click="editPost(post)"><MagicIcon name="edit" :size="13" /></button>
+                  <button title="导出为 Markdown" @click="exportOne(post)">
+                    <MagicIcon name="download" :size="13" />
+                  </button>
                   <button title="置顶" :class="{ on: post.pinned }" @click="togglePostFlag(post, 'pinned')">
                     <MagicIcon name="pin" :size="13" />
                   </button>

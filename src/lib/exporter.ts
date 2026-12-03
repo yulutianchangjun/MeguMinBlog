@@ -28,6 +28,14 @@ function triggerDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
+/** 导出单篇手记：Markdown + Frontmatter，文件名用 slug，方便重新导入 */
+export function exportPostMarkdown(post: Post): void {
+  const markdown = postToMarkdown(post)
+  const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
+  const filename = `${post.id || 'post'}-${stamp()}.md`
+  triggerDownload(blob, filename)
+}
+
 export async function exportZip(payload: ArchivePayload): Promise<void> {
   const zip = new JSZip()
   const posts = zip.folder('posts')
