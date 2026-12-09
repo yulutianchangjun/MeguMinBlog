@@ -19,6 +19,8 @@ set -euo pipefail
 
 APP_DIR="${APP_DIR:-/var/www/blog}"
 HOST_HEADER="${HOST_HEADER:-cy-666.xyz}"
+# 保留最近几份备份（部署成功后才清理，回滚仍然有上一个版本可用）
+KEEP_BACKUPS="${KEEP_BACKUPS:-3}"
 cd "$APP_DIR"
 
 TS=$(date +%m%d%H%M)
@@ -95,6 +97,13 @@ for path in /api/posts /api/site; do
   echo "  $path -> $code"
   [ "$code" = "200" ] || { echo "接口 $path 异常" >&2; exit 1; }
 done
+
+# ---------- 7. 清理历史备份 ----------
+old_dist=$(ls -dt dist.bak-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | wc -l)
+old_jar=$(ls -t backend/app.jar.bak-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | wc -l)
+ls -dt dist.bak-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -rf
+ls -t backend/app.jar.bak-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -f
+log "清理历史备份：dist ${old_dist} 个 / jar ${old_jar} 个（保留最近 $KEEP_BACKUPS 份）"
 
 log "部署完成：dist=$TS jar=$TS"
 echo "回滚点：dist.bak-$TS / backend/app.jar.bak-$TS"
