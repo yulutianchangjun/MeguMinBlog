@@ -21,6 +21,9 @@ APP_DIR="${APP_DIR:-/var/www/blog}"
 HOST_HEADER="${HOST_HEADER:-cy-666.xyz}"
 # 保留最近几份备份（部署成功后才清理，回滚仍然有上一个版本可用）
 KEEP_BACKUPS="${KEEP_BACKUPS:-3}"
+# 备份放在 web 根之外：/var/www/blog 由 Nginx 提供服务，备份留在里面
+# 一旦 root 写错一层就会被直接下载（源码/配置泄露），必须隔离
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/blog}"
 cd "$APP_DIR"
 
 TS=$(date +%m%d%H%M)
@@ -34,10 +37,11 @@ log() { printf '\n[%s] %s\n' "$(date +%H:%M:%S)" "$1"; }
 [ -s "$JAR_PKG" ] || { echo "缺少 $JAR_PKG" >&2; exit 1; }
 tar -tzf "$DIST_PKG" >/dev/null || { echo "dist 包损坏" >&2; exit 1; }
 
-# ---------- 1. 备份 ----------
-log "备份当前版本（$TS）"
-cp -a dist "dist.bak-$TS"
-cp -a backend/app.jar "backend/app.jar.bak-$TS"
+# ---------- 1. 备份（web 根之外） ----------
+mkdir -p "$BACKUP_DIR"
+log "备份当前版本到 $BACKUP_DIR（$TS）"
+cp -a dist "$BACKUP_DIR/dist-$TS"
+cp -a backend/app.jar "$BACKUP_DIR/app.jar-$TS"
 
 # ---------- 2. 前端原子替换 ----------
 log "替换前端"
@@ -68,8 +72,8 @@ if [ "$healthy" -ne 1 ]; then
   echo "健康检查超时，开始回滚" >&2
   docker logs --tail 60 blog-backend >&2 || true
   rm -rf dist
-  mv "dist.bak-$TS" dist
-  cp -a "backend/app.jar.bak-$TS" backend/app.jar
+  mv "$BACKUP_DIR/dist-$TS" dist
+  cp -a "$BACKUP_DIR/app.jar-$TS" backend/app.jar
   docker compose up -d --build backend
   exit 1
 fi
@@ -99,11 +103,11 @@ for path in /api/posts /api/site; do
 done
 
 # ---------- 7. 清理历史备份 ----------
-old_dist=$(ls -dt dist.bak-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | wc -l)
-old_jar=$(ls -t backend/app.jar.bak-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | wc -l)
-ls -dt dist.bak-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -rf
-ls -t backend/app.jar.bak-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -f
+old_dist=$(ls -dt "$BACKUP_DIR"/dist-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | wc -l)
+old_jar=$(ls -t "$BACKUP_DIR"/app.jar-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | wc -l)
+ls -dt "$BACKUP_DIR"/dist-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -rf
+ls -t "$BACKUP_DIR"/app.jar-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -f
 log "清理历史备份：dist ${old_dist} 个 / jar ${old_jar} 个（保留最近 $KEEP_BACKUPS 份）"
 
 log "部署完成：dist=$TS jar=$TS"
-echo "回滚点：dist.bak-$TS / backend/app.jar.bak-$TS"
+echo "回滚点：$BACKUP_DIR/dist-$TS / $BACKUP_DIR/app.jar-$TS"
